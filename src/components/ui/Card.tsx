@@ -24,8 +24,8 @@ export const Card: React.FC<CardProps> = ({
   return (
     <div
       className={cn(
-        'bg-white rounded-xl shadow-md border border-gray-100',
-        hover && 'hover:shadow-lg transition-shadow duration-300',
+        'bg-white rounded-xl shadow-card border border-ink/[0.06]',
+        hover && 'hover:shadow-card-lg hover:-translate-y-0.5 transition-all duration-200',
         paddingClasses[padding],
         className
       )}
@@ -52,7 +52,7 @@ interface CardTitleProps {
 }
 
 export const CardTitle: React.FC<CardTitleProps> = ({ children, className }) => (
-  <h3 className={cn('text-lg font-semibold text-gray-900', className)}>
+  <h3 className={cn('text-lg font-display font-semibold text-ink', className)}>
     {children}
   </h3>
 );

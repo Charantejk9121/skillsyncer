@@ -17,13 +17,19 @@ export function formatScore(score: number) {
 }
 
 export function getScoreColor(score: number) {
-  if (score >= 80) return 'text-emerald-600';
-  if (score >= 60) return 'text-yellow-600';
-  return 'text-red-600';
+  if (score >= 80) return 'text-match-dark';
+  if (score >= 60) return 'text-partial-dark';
+  return 'text-gap-dark';
 }
 
 export function getScoreBgColor(score: number) {
-  if (score >= 80) return 'bg-emerald-100';
-  if (score >= 60) return 'bg-yellow-100';
-  return 'bg-red-100';
+  if (score >= 80) return 'bg-match-light';
+  if (score >= 60) return 'bg-partial-light';
+  return 'bg-gap-light';
+}
+
+export function getScoreRingColor(score: number) {
+  if (score >= 80) return 'stroke-match';
+  if (score >= 60) return 'stroke-partial';
+  return 'stroke-gap';
 }
