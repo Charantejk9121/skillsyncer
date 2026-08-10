@@ -1,10 +1,5 @@
 # SkillSyncer
 
-!\[License](https://img.shields.io/badge/license-MIT-blue.svg)
-!\[React](https://img.shields.io/badge/React-18-61DAFB?logo=react\&logoColor=black)
-!\[TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript\&logoColor=white)
-!\[Vite](https://img.shields.io/badge/Vite-5-646CFF?logo=vite\&logoColor=white)
-
 A resume-intelligence tool that scores your resume against a real job description, flags ATS-readability issues before a human ever opens the file, and recommends specific courses for the skills you're missing.
 
 [**Live demo →**](https://skill-syncer-tau.vercel.app/)
