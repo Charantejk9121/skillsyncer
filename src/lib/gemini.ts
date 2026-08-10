@@ -2,7 +2,9 @@ import type { ParsedResume, JobDescription, MatchResult, ResumeAnalysisResult, S
 import { getCoursesForSkills } from './courses';
 
 const GEMINI_API_KEY = import.meta.env.VITE_GEMINI_API_KEY;
-const GEMINI_MODEL = 'gemini-1.5-flash-latest';
+// gemini-1.5-flash was fully shut down by Google in 2026; gemini-3.5-flash-lite
+// is the current low-latency, low-cost model well suited to this JSON-scoring task.
+const GEMINI_MODEL = 'gemini-3.5-flash-lite';
 
 export const isGeminiConfigured = () => Boolean(GEMINI_API_KEY);
 
