@@ -1,214 +1,229 @@
-Skill
-# Skill
+# SkillSyncer
 
-A modern, AI-assisted resume analysis and career guidance web app built with React, TypeScript, Vite, Tailwind CSS, and Supabase. The app lets users authenticate, analyze resumes against generic industry profiles or specific job descriptions, view match scores, get strengths/weaknesses, see suggested roles, and receive curated course recommendations to close skill gaps.
+A resume-intelligence tool that scores your resume against a real job description, flags ATS-readability
+issues before a human ever opens the file, and recommends specific courses for the skills you're missing.
 
-This README documents the project architecture, environment setup, scripts, tech stack, and how to run and develop locally.
+Live demo: https://skillsyncer1-orcin.vercel.app
 
-## Table of Contents
+## What it does
 
-- **Overview**
-- **Key Features**
-- **Tech Stack**
-- **Project Structure**
-- **Environment Setup**
-- **Scripts**
-- **Development**
-- **Architecture**
-- **Supabase Setup Notes**
-- **AI (Gemini) Integration**
-- **Styling**
-- **Linting**
-- **Build & Preview**
-- **Deployment**
-- **Troubleshooting**
+1. **Upload a resume** (PDF or DOCX). Text is extracted in the browser with `pdfjs-dist` / `mammoth` — no
+   server round-trip needed just to read the file.
+2. **Paste a job description.** SkillSyncer extracts required skills and requirement phrases from it using
+   the same skill-detection engine used on the resume, so both sides are matched on equal terms.
+3. **Get a scored breakdown**: an overall compatibility score, a skills/experience/education split, matched
+   vs. partial vs. missing skills, an ATS-readability check, and a prioritized list of what to fix.
 
-## Overview
-
-The app provides a simple flow:
-
-1. Users land on a landing page and can sign up or sign in (via Supabase).
-2. After signing in, they access a dashboard where they can upload or paste resume details and optionally a job description.
-3. The app analyzes the resume using Google Gemini (if configured) or a local heuristic fallback and returns:
-   - Overall score and breakdown
-   - Strengths and weaknesses
-   - Suggested roles with match scores
-   - Curated course recommendations per missing/partial skills
-
-Core entry points and logic:
-
-- `src/main.tsx` mounts the React app.
-- `src/App.tsx` handles simple page routing between landing, auth, dashboard, and profile.
-- `src/contexts/AuthContext.tsx` manages authentication state via Supabase.
-- `src/lib/gemini.ts` handles AI (Gemini) analysis and a heuristic fallback.
-- `src/lib/courses.ts` contains curated course recommendations by skill.
-- `src/lib/supabase.ts` configures the Supabase client from environment variables.
+This isn't a keyword-count percentage. It's built around a specific, real failure mode in hiring: a resume
+can be well-written and still lose to an ATS filter, or well-matched to a role and still get skipped for
+weak formatting. SkillSyncer checks both, against the job you're actually applying to.
 
 ## Key Features
 
-- **Authentication** using Supabase Auth (`src/contexts/AuthContext.tsx`).
-- **AI-powered resume analysis** using Gemini (`src/lib/gemini.ts`) with strict JSON parsing and sanitization.
-- **Heuristic fallback** when `VITE_GEMINI_API_KEY` is not set.
-- **Course recommendations** per role/skill via a curated map (`src/lib/courses.ts`).
-- **Dashboard UI** components for charts and results (see `src/components/`).
-- **Tailwind CSS**-based styling with a small reusable UI library (e.g., `src/components/ui/Button.tsx`).
+- **Real resume parsing** — actual PDF/DOCX text extraction (`src/lib/resumeParser.ts`), not a mock. Scanned
+  image PDFs are detected and rejected with a clear message rather than silently producing empty results.
+- **ATS Readability Check** — a genuine heuristic (`runAtsCheck`) that inspects the same structural signals
+  real applicant-tracking parsers rely on: section headers, contact-info parseability, resume length, bullet
+  structure, and recognizable skill density. Surfaced in the dashboard via `AtsCheck.tsx`.
+- **Shared skill-detection engine** — a single ~80-term skill vocabulary (`extractSkillsFromText`) used for
+  both resumes and job descriptions, so "React" on your resume and "React" in the JD are matched consistently
+  instead of two different ad-hoc keyword lists drifting apart.
+- **AI-powered analysis** via Gemini (`src/lib/gemini.ts`), with a **fully offline heuristic fallback** so the
+  app is functional and demoable with zero API keys configured.
+- **Course recommendations** mapped to your specific missing skills, not a generic "learn more" link.
+- **Match history** so you can track scans over time.
+- **Industry-aware suggestions** (general / cloud-devops / mobile / data).
 
 ## Tech Stack
 
 - React 18 + TypeScript
-- Vite 5 (`vite.config.ts`)
-- Tailwind CSS 3 (`tailwind.config.js`, `postcss.config.js`)
-- Supabase JS SDK (`@supabase/supabase-js`)
-- Google Gemini API (optional)
+- Vite 5
+- Tailwind CSS 3 (custom design tokens — see `tailwind.config.js`)
+- Supabase JS SDK (auth)
+- Google Gemini API (optional; heuristic fallback when not configured)
+- `pdfjs-dist` + `mammoth` for client-side document parsing
 - ESLint 9
 
 ## Project Structure
 
 ```
-Skill/
-├─ src/
-│  ├─ components/
-│  │  ├─ auth/
-│  │  ├─ charts/
-│  │  ├─ dashboard/
-│  │  ├─ landing/
-│  │  ├─ layout/
-│  │  ├─ profile/
-│  │  └─ ui/
-│  │     └─ Button.tsx
-│  ├─ contexts/
-│  │  └─ AuthContext.tsx
-│  ├─ lib/
-│  │  ├─ gemini.ts
-│  │  ├─ supabase.ts
-│  │  ├─ courses.ts
-│  │  ├─ database.types.ts
-│  │  └─ utils.ts
-│  ├─ types/
-│  ├─ App.tsx
-│  ├─ main.tsx
-│  ├─ index.css
-│  └─ vite-env.d.ts
-├─ index.html
-├─ package.json
-├─ tsconfig.json
-├─ tsconfig.app.json
-├─ tsconfig.node.json
-├─ tailwind.config.js
-├─ postcss.config.js
-├─ .env.example
-└─ README.md
+src/
+├─ components/
+│  ├─ auth/            AuthForm
+│  ├─ charts/           ClassicPieChart (score breakdown donut)
+│  ├─ dashboard/
+│  │  ├─ ResumeUploader.tsx   real PDF/DOCX upload + parsing
+│  │  ├─ JobDescriptionForm.tsx
+│  │  ├─ AtsCheck.tsx         ATS readability results (new)
+│  │  ├─ MatchResults.tsx
+│  │  ├─ ResumeInsights.tsx
+│  │  ├─ MatchHistory.tsx
+│  │  └─ Dashboard.tsx        orchestrates the scan flow
+│  ├─ landing/          LandingPage
+│  ├─ layout/           Header
+│  ├─ profile/          Profile
+│  └─ ui/                Button, Card, Input — shared design system
+├─ contexts/
+│  └─ AuthContext.tsx    Supabase auth state
+├─ lib/
+│  ├─ resumeParser.ts    PDF/DOCX extraction, skill detection, ATS heuristic (new)
+│  ├─ gemini.ts           Gemini analysis + offline heuristic fallback
+│  ├─ courses.ts          skill → course recommendation map
+│  ├─ supabase.ts         Supabase client
+│  └─ utils.ts
+├─ types/
+├─ App.tsx
+├─ main.tsx
+└─ index.css              design tokens, base styles
 ```
 
 ## Environment Setup
 
 1. Install Node.js (LTS recommended).
 2. Install dependencies:
-   ```bash
+   ```
    npm install
    ```
-3. Copy `.env.example` to `.env` and fill the values:
-   ```ini
-   # Used by Vite in the browser (see src/lib/supabase.ts and src/lib/gemini.ts)
+3. Copy `.env.example` to `.env` and fill in the values:
+   ```
    VITE_SUPABASE_URL=
    VITE_SUPABASE_ANON_KEY=
    VITE_GEMINI_API_KEY=
    ```
+   - `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` are required for authentication.
+   - `VITE_GEMINI_API_KEY` enables AI-powered dynamic analysis. Without it, the app runs entirely on the
+     local heuristic engine — every feature still works, including the ATS check and course recommendations.
 
-   - `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are required for authentication.
-   - `VITE_GEMINI_API_KEY` enables AI analysis with Gemini. If omitted, the app falls back to a heuristic analyzer.
-
-Note: Vite exposes environment variables prefixed with `VITE_` to the client.
+Vite exposes `VITE_`-prefixed variables to the client bundle.
 
 ## Scripts
 
-Defined in `package.json`:
+- `npm run dev` — start the Vite dev server
+- `npm run build` — production build
+- `npm run preview` — preview the production build locally
+- `npm run lint` — run ESLint
 
-- `npm run dev` — Start the Vite dev server.
-- `npm run build` — Build for production.
-- `npm run preview` — Preview the production build locally.
-- `npm run lint` — Run ESLint.
+## Known limitations (and what to say about them in an interview)
 
-## Development
+Being upfront about the gaps is more credible than pretending they don't exist. Here's the honest state:
 
-Start the dev server:
+- **Gemini key is still client-side.** See the dedicated section below — this is the one real gap left
+  unclosed, and the fix (server-side proxy) is scoped and documented but not built, since this project has
+  no backend of its own.
+- **Client-side rate limiting is not real security.** `src/lib/rateLimiter.ts` caps analysis calls to
+  5/minute purely to blunt accidental rapid clicking. It's trivially bypassable by anyone editing the JS —
+  it exists to be honest scaffolding for the real fix, not a substitute for it.
+- **Skill detection is keyword-based, not NLP.** `extractSkillsFromText` in `src/lib/resumeParser.ts` does
+  regex matching against a fixed vocabulary. It has an explicit disambiguation step for skills that double
+  as common English words (`Go`, `Excel`, `Spring`, `R`, `Swift`, `Bash`, `Ruby`, `Oracle`, `Scala` — see
+  `AMBIGUOUS_SKILLS`) that only count as a match inside a detected Skills section or as an exact-case match
+  elsewhere, but it will still miss synonyms/abbreviations (e.g. "JS" vs "JavaScript" aren't linked) and
+  can't understand skills phrased in ways the vocabulary doesn't anticipate. A stronger version would use
+  embeddings or an LLM-based extractor; the current one is fast, free, and works offline.
+- **Experience/education extraction is a light heuristic**, not a real resume parser — it looks for year
+  ranges and degree keywords line-by-line. It will produce weaker results on non-chronological or heavily
+  templated resume formats. Gemini-backed analysis (when configured) does better here since it reads the
+  full text rather than pattern-matching lines.
+- **Compatibility score weights (skills 50% / experience 30% / education 20%) are reasonable defaults, not
+  validated against real hiring outcomes.** Worth saying plainly if asked — the honest next step is
+  logging user-reported outcomes (see Roadmap) and tuning weights against that data.
+- **Test coverage is intentionally scoped, not comprehensive.** `src/lib/__tests__/resumeParser.test.ts`
+  covers the highest-risk logic (skill false-positive disambiguation, ATS scoring, contact extraction) —
+  the parts most likely to silently produce wrong output. UI components and the Gemini integration aren't
+  covered yet.
 
-```bash
-npm run dev
+## A known, deliberate tradeoff: the Gemini key is client-side
+
+`VITE_GEMINI_API_KEY` is exposed in the browser bundle by design of the current architecture — this is fine
+for a personal/demo deployment where you control the key and its quota, but **it is not safe to ship with a
+real key in a public production deployment**, since anyone can read it from the network tab and spend your
+quota. Two paths to close this before a real launch:
+
+1. **Supabase Edge Function proxy** — put a thin function in front of the Gemini call, keep the key server-side,
+   and call the function from the client instead of Google directly. This is the natural next step given the
+   project already depends on Supabase.
+2. **Any small backend** (Node/FastAPI) that does the same, if you'd rather not couple this to Supabase.
+
+The app is written so either fallback is easy: `analyzeResumeWithGemini` / `analyzeMatchWithGemini` in
+`src/lib/gemini.ts` are the only two places that call the API — swap the `fetch` target for your proxy
+endpoint and nothing else needs to change.
+
+## Architecture Notes
+
+- **Auth**: `src/contexts/AuthContext.tsx` wraps the app, exposes `user`, `loading`, `signIn/signUp/signOut`,
+  and listens to `supabase.auth.onAuthStateChange`.
+- **Document parsing**: `src/lib/resumeParser.ts` extracts text from PDF (via `pdfjs-dist`, worker loaded with
+  Vite's `?url` import) and DOCX (via `mammoth`), then derives skills, a lightweight experience/education
+  guess, and contact info — all client-side, nothing uploaded anywhere until you explicitly save a match.
+- **Analysis**: `src/lib/gemini.ts` calls Gemini when configured; `analyzeResumeHeuristic` /
+  `analyzeMatchWithGemini`'s local fallback in `Dashboard.tsx` otherwise. Both paths return the same typed
+  shape (`MatchResult` / `ResumeAnalysisResult`), so the UI doesn't need to know which one ran.
+- **ATS check**: `runAtsCheck` in `resumeParser.ts` is a pure function over a `ParsedResume` — no network call,
+  instant feedback the moment a file is uploaded.
+
+## Design System
+
+The UI uses a small custom token set (`tailwind.config.js`) rather than default Tailwind colors:
+
+- `ink` — near-black navy, primary text and dark surfaces
+- `paper` — warm off-white background
+- `signal` (amber) — primary interactive accent
+- `match` (teal) — matched skills / positive scores
+- `gap` (coral) — missing skills / warnings
+- `partial` (gold) — partial matches / mid-range scores
+
+Typography: Space Grotesk for headings, Inter for body text, IBM Plex Mono for scores and code-like data.
+
+## Database setup (for match history persistence)
+
+Match history is now persisted to Supabase (previously it lived only in component state and vanished on
+refresh). Run the migration once in your Supabase project's **SQL Editor**:
+
+```
+supabase/migrations/0001_resumes_and_matches.sql
 ```
 
-Then open the URL printed in your terminal (usually `http://localhost:5173`).
+This creates `resumes` and `matches` tables with **Row Level Security enabled** and per-user
+select/insert/delete policies (`auth.uid() = user_id`), so one user can never read another user's scans
+even though both tables are queried with the public anon/publishable key from the browser. If Supabase
+isn't configured at all, `matchHistoryStore.ts` degrades gracefully — history just doesn't persist across
+reloads, matching the original behavior, with no errors thrown.
 
-### Recommended workflow
+## Testing
 
-- Keep `.env` up to date. The UI will warn in console if Supabase credentials are missing (see `src/lib/supabase.ts`).
-- If Gemini is not configured, you can still exercise the analysis flow via the heuristic fallback (`analyzeResumeHeuristic` in `src/lib/gemini.ts`).
-- Use TypeScript types in `src/types/` to maintain contract consistency across UI and analysis functions.
-
-## Architecture
-
-- **App State & Routing**: `src/App.tsx` implements a straightforward state-based navigator across: `landing`, `auth`, `dashboard`, `profile`. The header is hidden on the auth page.
-- **Auth**: `src/contexts/AuthContext.tsx` wraps the app (`<AuthProvider>`) and exposes `user`, `loading`, and `signUp/signIn/signOut` functions. It listens to `supabase.auth.onAuthStateChange` and persists sessions when available.
-- **Supabase Client**: `src/lib/supabase.ts` creates a client using `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. If these are missing, the client is `null` and calling auth methods will throw a helpful error.
-- **AI Integration**: `src/lib/gemini.ts`
-  - `analyzeResumeWithGemini(...)` and `analyzeMatchWithGemini(...)` call Gemini APIs and strictly parse outputs into well-defined TypeScript shapes with safety guards.
-  - `analyzeResumeHeuristic(...)` provides an offline fallback that scores roles from a small role catalog and fills recommendations using `getCoursesForSkills`.
-- **Courses**: `src/lib/courses.ts` maps common skills to reputable courses and providers.
-- **UI**: Tailwind CSS for styling and a small UI layer in `src/components/ui/` (e.g., accessible `Button` with variants and loading state). Charts such as `src/components/charts/ClassicPieChart.tsx` render visual summaries.
-
-## Supabase Setup Notes
-
-1. Create a Supabase project at https://supabase.com/.
-2. Go to Project Settings → API and copy:
-   - Project URL → `VITE_SUPABASE_URL`
-   - `anon` public API key → `VITE_SUPABASE_ANON_KEY`
-3. Paste them into your `.env` file. Restart the dev server if it was running.
-
-The app currently relies on Supabase Auth for email/password sign-in and session persistence. If you add database reads/writes, define your tables and update `src/lib/database.types.ts` accordingly.
-
-## AI (Gemini) Integration
-
-- Obtain an API key from Google AI Studio and set `VITE_GEMINI_API_KEY`.
-- When set, the app uses `gemini-1.5-flash-latest` for analysis via `generateContent` REST endpoints.
-- Outputs are validated and coerced to safe defaults. If the response is not valid JSON, a recovery path attempts to extract the first JSON block.
-- Without the key, the app uses a high-signal heuristic analyzer so the UX remains functional for demos.
-
-## Styling
-
-- Tailwind CSS is configured via `tailwind.config.js` and `postcss.config.js`.
-- Global CSS in `src/index.css`.
-- Utility function `cn` in `src/lib/utils.ts` can help compose class names.
-
-## Linting
-
-Run ESLint:
-
-```bash
-npm run lint
+```
+npm run test        # run once
+npm run test:watch  # watch mode
 ```
 
-Additional configs: `@eslint/js`, `eslint-plugin-react-hooks`, and `eslint-plugin-react-refresh` are set up in `devDependencies`.
+Uses Vitest. Current coverage focuses on `src/lib/resumeParser.ts` — the skill-extraction disambiguation
+logic and the ATS heuristic — since that's the code most likely to silently produce a wrong result.
 
-## Build & Preview
+## Roadmap / good next contributions
 
-```bash
-npm run build
-npm run preview
-```
-
-The preview server serves the production build locally for final checks.
+- Move Gemini calls behind a Supabase Edge Function (see tradeoff note above) — the last real security gap
+- Server-side rate limiting once a backend exists (client-side limiter is a stopgap, not a fix)
+- Vector-embedding-based match scoring (pgvector) as an alternative to keyword/LLM-JSON scoring
+- Skill synonym/abbreviation normalization (JS ↔ JavaScript, k8s ↔ Kubernetes, etc.)
+- Resume versioning / diff view
+- Recruiter-facing bulk-scan mode
+- Broader test coverage: component tests, Gemini integration tests with a mocked fetch
 
 ## Deployment
 
-Because this is a Vite SPA, you can deploy the `dist/` output to any static host (e.g., Netlify, Vercel, GitHub Pages). Ensure you set environment variables in your hosting platform (and expose them at build-time as `VITE_...`). For SSR or custom proxies, adjust `vite.config.ts` as needed.
+Vite SPA — deploy the `dist/` output to any static host (Netlify, Vercel, GitHub Pages). Set environment
+variables in your hosting platform and expose them at build time as `VITE_...`.
 
 ## Troubleshooting
 
-- **Supabase not configured**: You will see a console warning from `src/lib/supabase.ts` and authentication actions will throw `Supabase is not configured...`. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in `.env`.
-- **Gemini not configured**: You will see an error if calling Gemini functions directly. Either set `VITE_GEMINI_API_KEY` or use `analyzeResumeHeuristic(...)` for demos.
-- **CORS or network errors**: Check your hosting environment or local dev proxy. Gemini calls are made from the browser; ensure the key and endpoint are correct.
-- **Type errors**: Make sure your editor uses the workspace TypeScript version and that `src/types/` reflects the data you pass through components.
+- **Supabase not configured**: console warning from `src/lib/supabase.ts`; auth actions throw
+  `Supabase is not configured...`. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
+- **Gemini not configured**: the app automatically uses the heuristic engine — no error, just a less dynamic
+  analysis. Set `VITE_GEMINI_API_KEY` to enable it.
+- **"Very little text could be extracted"**: the uploaded PDF is likely a scanned image rather than real text.
+  Export a text-based PDF (e.g. "Print to PDF" from a Word doc) instead of scanning a printed resume.
+- **CORS or network errors**: Gemini calls are made directly from the browser; check your key and endpoint.
 
----
+## License
 
-If you have suggestions or want to extend the project (e.g., add routing with React Router, persist analyses in Supabase tables, or integrate file uploads), feel free to contribute!
+MIT
