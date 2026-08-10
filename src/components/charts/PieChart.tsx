@@ -91,10 +91,10 @@ export const PieChart: React.FC<PieChartProps> = ({
       {legend && (
         <div className="space-y-2">
           {segments.map((s, idx) => (
-            <div key={`${s.label}-legend-${idx}`} className="flex items-center gap-2 text-sm text-gray-700">
+            <div key={`${s.label}-legend-${idx}`} className="flex items-center gap-2 text-sm text-ink/80">
               <span className="inline-block w-3 h-3 rounded" style={{ backgroundColor: s.color }} />
               <span className="font-medium">{s.label}</span>
-              <span className="text-gray-500">{Math.round(s.proportion * 100)}%</span>
+              <span className="text-ink-muted">{Math.round(s.proportion * 100)}%</span>
             </div>
           ))}
         </div>

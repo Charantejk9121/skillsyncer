@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
 import type { JobDescription } from '../../types';
+import { extractSkillsFromText } from '../../lib/resumeParser';
 
 interface JobDescriptionFormProps {
   onSubmit: (jobDescription: JobDescription) => void;
@@ -38,18 +39,8 @@ export const JobDescriptionForm: React.FC<JobDescriptionFormProps> = ({ onSubmit
   };
 
   const parseJobDescription = (title: string, company: string, description: string): JobDescription => {
-    // Simple keyword extraction for demo purposes
-    const skillKeywords = [
-      'javascript', 'react', 'node', 'python', 'java', 'sql', 'git', 'aws', 'docker',
-      'typescript', 'angular', 'vue', 'express', 'mongodb', 'postgresql', 'redis',
-      'kubernetes', 'jenkins', 'terraform', 'graphql', 'rest api', 'microservices',
-      'agile', 'scrum', 'ci/cd', 'devops', 'machine learning', 'ai', 'data science'
-    ];
-
-    const lowerDescription = description.toLowerCase();
-    const foundSkills = skillKeywords.filter(skill => 
-      lowerDescription.includes(skill)
-    );
+    // Shared skill vocabulary — same detector used for resumes, so matching is apples-to-apples
+    const foundSkills = extractSkillsFromText(description);
 
     // Extract requirements (simplified)
     const requirements = description
@@ -94,13 +85,13 @@ export const JobDescriptionForm: React.FC<JobDescriptionFormProps> = ({ onSubmit
       />
       
       <div>
-        <label className="block text-sm font-medium text-gray-700 mb-1">
+        <label className="block text-sm font-medium text-ink/80 mb-1">
           Job Description
         </label>
         <textarea
           value={description}
           onChange={(e) => setDescription(e.target.value)}
-          className="block w-full px-3 py-2 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+          className="block w-full px-3 py-2 border border-ink/15 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-signal focus:border-transparent"
           rows={8}
           placeholder="Paste the full job description here..."
           required

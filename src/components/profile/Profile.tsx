@@ -32,11 +32,11 @@ export const Profile: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 py-8">
+    <div className="min-h-screen bg-paper-dim py-8">
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="mb-8">
-          <h1 className="text-3xl font-bold text-gray-900 mb-2">Profile</h1>
-          <p className="text-gray-600">Manage your account and view your progress</p>
+          <h1 className="text-3xl font-display font-semibold text-ink mb-2">Profile</h1>
+          <p className="text-ink-muted">Manage your account and view your progress</p>
         </div>
 
         <div className="grid lg:grid-cols-3 gap-8">
@@ -45,7 +45,7 @@ export const Profile: React.FC = () => {
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center">
-                  <User className="h-5 w-5 mr-2 text-blue-600" />
+                  <User className="h-5 w-5 mr-2 text-signal-dark" />
                   Profile Information
                 </CardTitle>
               </CardHeader>
@@ -75,25 +75,25 @@ export const Profile: React.FC = () => {
                     <>
                       <div className="grid md:grid-cols-2 gap-4">
                         <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-1">
+                          <label className="block text-sm font-medium text-ink/80 mb-1">
                             Full Name
                           </label>
-                          <p className="text-gray-900">
+                          <p className="text-ink">
                             {user?.user_metadata?.full_name || 'Not provided'}
                           </p>
                         </div>
                         <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-1">
+                          <label className="block text-sm font-medium text-ink/80 mb-1">
                             Email
                           </label>
-                          <p className="text-gray-900">{user?.email}</p>
+                          <p className="text-ink">{user?.email}</p>
                         </div>
                       </div>
                       <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">
+                        <label className="block text-sm font-medium text-ink/80 mb-1">
                           Member Since
                         </label>
-                        <p className="text-gray-900">
+                        <p className="text-ink">
                           {user?.created_at ? new Date(user.created_at).toLocaleDateString() : 'Unknown'}
                         </p>
                       </div>
@@ -118,29 +118,29 @@ export const Profile: React.FC = () => {
               </CardHeader>
               <CardContent>
                 <div className="grid md:grid-cols-2 gap-6">
-                  <div className="text-center p-4 bg-blue-50 rounded-lg">
-                    <div className="text-3xl font-bold text-blue-600 mb-2">
+                  <div className="text-center p-4 bg-match-light rounded-lg">
+                    <div className="text-3xl font-bold text-signal-dark mb-2">
                       {mockStats.totalMatches}
                     </div>
-                    <div className="text-sm text-blue-800">Total Matches</div>
+                    <div className="text-sm text-match-dark">Total Matches</div>
                   </div>
-                  <div className="text-center p-4 bg-emerald-50 rounded-lg">
-                    <div className="text-3xl font-bold text-emerald-600 mb-2">
+                  <div className="text-center p-4 bg-signal-light rounded-lg">
+                    <div className="text-3xl font-bold text-signal-dark mb-2">
                       {mockStats.averageScore}%
                     </div>
-                    <div className="text-sm text-emerald-800">Average Score</div>
+                    <div className="text-sm text-signal-dark">Average Score</div>
                   </div>
-                  <div className="text-center p-4 bg-orange-50 rounded-lg">
-                    <div className="text-3xl font-bold text-orange-600 mb-2">
+                  <div className="text-center p-4 bg-partial-light rounded-lg">
+                    <div className="text-3xl font-bold text-partial-dark mb-2">
                       {mockStats.bestScore}%
                     </div>
-                    <div className="text-sm text-orange-800">Best Score</div>
+                    <div className="text-sm text-partial-dark">Best Score</div>
                   </div>
-                  <div className="text-center p-4 bg-purple-50 rounded-lg">
-                    <div className="text-3xl font-bold text-purple-600 mb-2">
+                  <div className="text-center p-4 bg-gap-light rounded-lg">
+                    <div className="text-3xl font-bold text-gap-dark mb-2">
                       {mockStats.resumesUploaded}
                     </div>
-                    <div className="text-sm text-purple-800">Resumes Uploaded</div>
+                    <div className="text-sm text-gap-dark">Resumes Uploaded</div>
                   </div>
                 </div>
               </CardContent>
@@ -174,16 +174,16 @@ export const Profile: React.FC = () => {
               <CardContent>
                 <div className="space-y-3 text-sm">
                   <div className="flex items-center">
-                    <Calendar className="h-4 w-4 text-gray-400 mr-2" />
-                    <span className="text-gray-600">Matched resume with Software Engineer role</span>
+                    <Calendar className="h-4 w-4 text-ink-muted/70 mr-2" />
+                    <span className="text-ink-muted">Matched resume with Software Engineer role</span>
                   </div>
                   <div className="flex items-center">
-                    <Calendar className="h-4 w-4 text-gray-400 mr-2" />
-                    <span className="text-gray-600">Updated profile information</span>
+                    <Calendar className="h-4 w-4 text-ink-muted/70 mr-2" />
+                    <span className="text-ink-muted">Updated profile information</span>
                   </div>
                   <div className="flex items-center">
-                    <Calendar className="h-4 w-4 text-gray-400 mr-2" />
-                    <span className="text-gray-600">Uploaded new resume version</span>
+                    <Calendar className="h-4 w-4 text-ink-muted/70 mr-2" />
+                    <span className="text-ink-muted">Uploaded new resume version</span>
                   </div>
                 </div>
               </CardContent>
