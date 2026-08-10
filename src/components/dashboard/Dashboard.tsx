@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { FileText, Briefcase, BarChart3 } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { FileText, Briefcase, BarChart3, ShieldCheck } from 'lucide-react';
 import { Button } from '../ui/Button';
 import { Card, CardHeader, CardTitle, CardContent } from '../ui/Card';
 import { ResumeUploader } from './ResumeUploader';
@@ -11,6 +11,10 @@ import { useAuth } from '../../contexts/AuthContext';
 import { analyzeMatchWithGemini, isGeminiConfigured, analyzeResumeWithGemini, analyzeResumeHeuristic } from '../../lib/gemini';
 import { getCoursesForSkills } from '../../lib/courses';
 import { ResumeInsights } from './ResumeInsights';
+import { AtsCheck } from './AtsCheck';
+import { runAtsCheck, type AtsCheckResult } from '../../lib/resumeParser';
+import { persistMatchResult, loadMatchHistory, isPersistenceAvailable } from '../../lib/matchHistoryStore';
+import { checkRateLimit } from '../../lib/rateLimiter';
 
 export const Dashboard: React.FC = () => {
   const [currentResume, setCurrentResume] = useState<ParsedResume | null>(null);
@@ -18,15 +22,28 @@ export const Dashboard: React.FC = () => {
   const [matchResult, setMatchResult] = useState<MatchResult | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [matchHistory, setMatchHistory] = useState<MatchResult[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [resumeAnalysis, setResumeAnalysis] = useState<ResumeAnalysisResult | null>(null);
+  const [atsResult, setAtsResult] = useState<AtsCheckResult | null>(null);
   const [industry, setIndustry] = useState<string>('general');
   const { user } = useAuth();
+
+  // Load persisted match history on mount (silently does nothing if
+  // Supabase isn't configured — loadMatchHistory returns []).
+  useEffect(() => {
+    if (!user) return;
+    setHistoryLoading(true);
+    loadMatchHistory(user.id)
+      .then(setMatchHistory)
+      .finally(() => setHistoryLoading(false));
+  }, [user]);
 
   const handleResumeUpload = async (resume: ParsedResume) => {
     setCurrentResume(resume);
     setMatchResult(null);
     setResumeAnalysis(null);
+    setAtsResult(runAtsCheck(resume));
   };
 
   // Build improvement suggestions based on missing keywords
@@ -52,6 +69,12 @@ export const Dashboard: React.FC = () => {
 
   const handleAnalyze = async () => {
     if (!currentResume || !currentJobDescription) return;
+
+    const rateLimit = checkRateLimit();
+    if (!rateLimit.allowed) {
+      setError(`You're analyzing too quickly. Please wait ${rateLimit.retryAfterSeconds}s and try again.`);
+      return;
+    }
 
     setIsAnalyzing(true);
     setError(null);
@@ -86,6 +109,13 @@ export const Dashboard: React.FC = () => {
       const resume_improvements = buildResumeImprovements(missing_keywords, currentJobDescription);
 
       result = { ...result, course_recommendations, missing_keywords, resume_improvements };
+
+      // Persist to Supabase when configured; otherwise this is a no-op and
+      // `result` is returned unchanged, so the flow below works either way.
+      if (user) {
+        result = await persistMatchResult(user.id, currentResume, result);
+      }
+
       setMatchResult(result);
       setResumeAnalysis(null);
       
@@ -102,6 +132,11 @@ export const Dashboard: React.FC = () => {
 
   const handleAnalyzeResumeOnly = async () => {
     if (!currentResume) return;
+    const rateLimit = checkRateLimit();
+    if (!rateLimit.allowed) {
+      setError(`You're analyzing too quickly. Please wait ${rateLimit.retryAfterSeconds}s and try again.`);
+      return;
+    }
     setIsAnalyzing(true);
     setError(null);
     try {
@@ -271,11 +306,12 @@ export const Dashboard: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 py-8">
+    <div className="min-h-screen bg-paper py-8">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="mb-8">
-          <h1 className="text-3xl font-bold text-gray-900 mb-2">Dashboard</h1>
-          <p className="text-gray-600">Upload your resume and analyze it against job descriptions</p>
+          <span className="eyebrow">Dashboard</span>
+          <h1 className="mt-2 text-3xl font-display font-semibold text-ink">Run a scan</h1>
+          <p className="text-ink-muted mt-1">Upload your resume and analyze it against a real job description</p>
         </div>
 
         <div className="grid lg:grid-cols-2 gap-8 mb-8">
@@ -283,20 +319,31 @@ export const Dashboard: React.FC = () => {
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center">
-                <FileText className="h-5 w-5 mr-2 text-blue-600" />
+                <FileText className="h-5 w-5 mr-2 text-signal-dark" />
                 Resume Upload
               </CardTitle>
             </CardHeader>
             <CardContent>
               <ResumeUploader onResumeUpload={handleResumeUpload} />
               {currentResume && (
-                <div className="mt-4 p-3 bg-emerald-50 rounded-lg border border-emerald-200">
-                  <p className="text-emerald-800 font-medium">✓ Resume uploaded successfully</p>
-                  <p className="text-emerald-600 text-sm mt-1">
+                <div className="mt-4 p-3 bg-match-light rounded-lg border border-match/20">
+                  <p className="text-match-dark font-medium">Resume scanned successfully</p>
+                  <p className="text-match-dark/80 text-sm mt-1">
                     Found {currentResume.skills.length} skills and {currentResume.experience.length} experience entries
                   </p>
                 </div>
               )}
+              <div className="mt-4 flex items-start gap-2 text-xs text-ink-muted">
+                <ShieldCheck className="h-4 w-4 flex-shrink-0 mt-0.5 text-ink-muted" />
+                <p>
+                  Text is extracted locally in your browser. If you run AI-powered analysis, the extracted
+                  text (which may include your name, email, and phone number) is sent to Google's Gemini
+                  API to generate your score.{' '}
+                  {isPersistenceAvailable()
+                    ? "Your scan results are saved to your account so they're available across devices."
+                    : 'Your scan results are not saved anywhere — they exist only in this browser tab.'}
+                </p>
+              </div>
             </CardContent>
           </Card>
 
@@ -304,16 +351,16 @@ export const Dashboard: React.FC = () => {
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center">
-                <Briefcase className="h-5 w-5 mr-2 text-emerald-600" />
+                <Briefcase className="h-5 w-5 mr-2 text-ink" />
                 Job Description
               </CardTitle>
             </CardHeader>
             <CardContent>
               <JobDescriptionForm onSubmit={handleJobDescriptionSubmit} />
               {currentJobDescription && (
-                <div className="mt-4 p-3 bg-blue-50 rounded-lg border border-blue-200">
-                  <p className="text-blue-800 font-medium">✓ Job description analyzed</p>
-                  <p className="text-blue-600 text-sm mt-1">
+                <div className="mt-4 p-3 bg-paper-dim rounded-lg border border-ink/10">
+                  <p className="text-ink font-medium">Job description analyzed</p>
+                  <p className="text-ink-muted text-sm mt-1">
                     {currentJobDescription.title} at {currentJobDescription.company}
                   </p>
                 </div>
@@ -322,19 +369,26 @@ export const Dashboard: React.FC = () => {
           </Card>
         </div>
 
+        {/* ATS Readability */}
+        {atsResult && (
+          <div className="mb-6">
+            <AtsCheck result={atsResult} />
+          </div>
+        )}
+
         {/* Industry Selector */}
         <div className="mb-6">
           <Card>
             <CardHeader>
-              <CardTitle className="text-gray-900">Industry Focus (optional)</CardTitle>
+              <CardTitle>Industry Focus (optional)</CardTitle>
             </CardHeader>
             <CardContent>
               <div className="flex flex-wrap items-center gap-3">
-                <label className="text-sm text-gray-700">Tailor suggestions for:</label>
+                <label className="text-sm text-ink-muted">Tailor suggestions for:</label>
                 <select
                   value={industry}
                   onChange={(e) => setIndustry(e.target.value)}
-                  className="border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="border border-ink/15 rounded-md px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-signal"
                 >
                   <option value="general">General</option>
                   <option value="cloud">Cloud / DevOps</option>
@@ -355,10 +409,10 @@ export const Dashboard: React.FC = () => {
                 onClick={handleAnalyzeResumeOnly}
                 isLoading={isAnalyzing}
                 className="px-6"
-                variant="secondary"
+                variant="outline"
               >
-                <BarChart3 className="h-5 w-5 mr-2" />
-                {isAnalyzing ? 'Analyzing...' : 'Suggest Roles from Resume'}
+                <BarChart3 className="h-5 w-5" />
+                {isAnalyzing ? 'Analyzing…' : 'Suggest Roles from Resume'}
               </Button>
 
               {currentJobDescription && (
@@ -367,20 +421,21 @@ export const Dashboard: React.FC = () => {
                   onClick={handleAnalyze}
                   isLoading={isAnalyzing}
                   className="px-6"
+                  variant="secondary"
                 >
-                  <BarChart3 className="h-5 w-5 mr-2" />
-                  {isAnalyzing ? 'Analyzing...' : 'Analyze Compatibility'}
+                  <BarChart3 className="h-5 w-5" />
+                  {isAnalyzing ? 'Analyzing…' : 'Analyze Compatibility'}
                 </Button>
               )}
             </div>
             {!isGeminiConfigured() && (
-              <p className="mt-1 text-sm text-gray-500 text-center">
+              <p className="mt-1 text-sm text-ink-muted text-center">
                 Tip: Add VITE_GEMINI_API_KEY to enable AI-powered dynamic analysis.
               </p>
             )}
             {error && (
-              <div className="mt-2 p-3 bg-red-50 border border-red-200 rounded-lg max-w-xl w-full">
-                <p className="text-red-700 text-sm">{error}</p>
+              <div className="mt-2 p-3 bg-gap-light border border-gap/20 rounded-lg max-w-xl w-full">
+                <p className="text-gap-dark text-sm">{error}</p>
               </div>
             )}
           </div>
@@ -399,6 +454,9 @@ export const Dashboard: React.FC = () => {
         )}
 
         {/* Match History */}
+        {historyLoading && (
+          <p className="text-sm text-ink-muted text-center mb-4">Loading your match history…</p>
+        )}
         {matchHistory.length > 0 && (
           <MatchHistory matches={matchHistory} />
         )}
