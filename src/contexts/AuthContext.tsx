@@ -5,9 +5,13 @@ import { supabase } from '../lib/supabase';
 interface AuthContextType {
   user: User | null;
   loading: boolean;
+  isPasswordRecovery: boolean;
   signUp: (email: string, password: string, fullName: string) => Promise<void>;
   signIn: (email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
+  resetPassword: (email: string) => Promise<void>;
+  updatePassword: (newPassword: string) => Promise<void>;
+  clearPasswordRecovery: () => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -27,6 +31,7 @@ interface AuthProviderProps {
 export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const [isPasswordRecovery, setIsPasswordRecovery] = useState(false);
 
   useEffect(() => {
     // If Supabase is not configured, set loading to false
@@ -47,6 +52,12 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     // Listen for auth changes
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       async (event, session) => {
+        // Supabase fires this event when the user lands back on the app
+        // via the "reset password" email link. We use it to show the
+        // "set a new password" screen instead of dropping them into the app.
+        if (event === 'PASSWORD_RECOVERY') {
+          setIsPasswordRecovery(true);
+        }
         setUser(session?.user ?? null);
         setLoading(false);
       }
@@ -101,12 +112,44 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     }
   };
 
+  const resetPassword = async (email: string) => {
+    if (!supabase) {
+      throw new Error('Supabase is not configured. Please connect to Supabase first.');
+    }
+
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: window.location.origin,
+    });
+
+    if (error) {
+      throw error;
+    }
+  };
+
+  const updatePassword = async (newPassword: string) => {
+    if (!supabase) {
+      throw new Error('Supabase is not configured. Please connect to Supabase first.');
+    }
+
+    const { error } = await supabase.auth.updateUser({ password: newPassword });
+    if (error) {
+      throw error;
+    }
+    setIsPasswordRecovery(false);
+  };
+
+  const clearPasswordRecovery = () => setIsPasswordRecovery(false);
+
   const value = {
     user,
     loading,
+    isPasswordRecovery,
     signUp,
     signIn,
     signOut,
+    resetPassword,
+    updatePassword,
+    clearPasswordRecovery,
   };
 
   return (
